@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgroCue</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        sage: {
+                            50: '#f6f7f4',
+                            100: '#e8ebe3',
+                            200: '#d4dbc9',
+                            300: '#b5c1a3',
+                            400: '#96a77d',
+                            500: '#7a8d5f',
+                            600: '#5f7049',
+                            700: '#4a573a',
+                            800: '#3d4731',
+                            900: '#343c2b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { font-family: 'Inter', -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+        body { margin: 0; background: #0f1012; color: white; }
+
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .pulse-dot { animation: pulse-soft 2s ease-in-out infinite; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in-up { animation: fadeInUp 0.6s ease-out forwards; }
+
+        @keyframes dataStream {
+            0% { opacity: 0.3; }
+            50% { opacity: 1; }
+            100% { opacity: 0.3; }
+        }
+        .data-stream { animation: dataStream 1.5s ease-in-out infinite; }
+
+        @keyframes radarSweep {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .radar-sweep { animation: radarSweep 4s linear infinite; }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .shimmer {
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes alertPulse {
+            0%, 100% { opacity: 1; stroke-width: 2; }
+            50% { opacity: 0.5; stroke-width: 3; }
+        }
+        .alert-pulse { animation: alertPulse 1.5s ease-in-out infinite; }
+
+        @keyframes scanLine {
+            0% { transform: translateY(-100%); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(100%); opacity: 0; }
+        }
+        .scan-line { animation: scanLine 3s ease-in-out infinite; }
+
+        @keyframes layerFade {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .layer-fade { animation: layerFade 0.4s ease-out forwards; }
+
+        @keyframes dataPoint {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.3); opacity: 1; }
+        }
+        .data-point { animation: dataPoint 2s ease-in-out infinite; }
+
+        .card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .card-light {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(0, 0, 0, 0.06);
+            border-radius: 20px;
+        }
+
+        .graph-line {
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .nav-item {
+            transition: all 0.2s ease;
+        }
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .nav-item.active {
+            background: rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const Icon = ({ name, className = "w-5 h-5" }) => {
+            const ref = useRef(null);
+            useEffect(() => {
+                if (ref.current && lucide.icons[name]) {
+                    ref.current.innerHTML = '';
+                    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    svg.setAttribute('class', className);
+                    svg.setAttribute('viewBox', '0 0 24 24');
+                    svg.setAttribute('fill', 'none');
+                    svg.setAttribute('stroke', 'currentColor');
+                    svg.setAttribute('stroke-width', '2');
+                    svg.setAttribute('stroke-linecap', 'round');
+                    svg.setAttribute('stroke-linejoin', 'round');
+                    svg.innerHTML = lucide.icons[name].toString();
+                    ref.current.appendChild(svg);
+                }
+            }, [name, className]);
+            return <span ref={ref} className="inline-flex items-center justify-center"></span>;
+        };
+
+        // ============================================
+        // AGROCUE LOGO COMPONENT - Plant & Livestock
+        // ============================================
+        const AgroCueLogo = ({ size = 40 }) => (
+            <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
+                <defs>
+                    <linearGradient id="logoGradient" x1="0" y1="0" x2="40" y2="40">
+                        <stop stopColor="#7a9a5a"/>
+                        <stop offset="1" stopColor="#4a6741"/>
+                    </linearGradient>
+                    <linearGradient id="leafGradient" x1="10" y1="10" x2="30" y2="30">
+                        <stop stopColor="#a8d86e"/>
+                        <stop offset="1" stopColor="#6b9b4a"/>
+                    </linearGradient>
+                </defs>
+                {/* Background */}
+                <rect width="40" height="40" rx="12" fill="url(#logoGradient)"/>
+
+                {/* Stylized plant/leaf growing from soil */}
+                <path d="M20 32 L20 22" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+                {/* Main leaf - right */}
+                <path d="M20 22 Q28 18 26 10 Q20 14 20 22" fill="url(#leafGradient)" opacity="0.95"/>
+                {/* Secondary leaf - left */}
+                <path d="M20 25 Q13 22 14 16 Q19 19 20 25" fill="#8bc34a" opacity="0.85"/>
+                {/* Small sprout */}
+                <path d="M20 28 Q24 26 23 23" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.7"/>
+
+                {/* Subtle livestock element - abstract cattle head silhouette */}
+                <circle cx="10" cy="30" r="3.5" fill="white" opacity="0.25"/>
+                <circle cx="8" cy="28" r="1.5" fill="white" opacity="0.2"/>
+                <circle cx="12" cy="28" r="1.5" fill="white" opacity="0.2"/>
+
+                {/* Data/signal dots - representing tech */}
+                <circle cx="32" cy="12" r="2" fill="white" opacity="0.6" className="data-point"/>
+                <circle cx="28" cy="8" r="1.5" fill="white" opacity="0.4"/>
+                <circle cx="34" cy="17" r="1" fill="white" opacity="0.3"/>
+            </svg>
+        );
+
+        // ============================================
+        // DATA HUB ICON - Stacked Layers (Consolidation)
+        // ============================================
+        const DataHubGlobe = ({ size = 52 }) => {
+            return (
+                <div className="relative" style={{ width: size, height: size }}>
+                    <svg width={size} height={size} viewBox="0 0 52 52" fill="none">
+                        <defs>
+                            <linearGradient id="layer1" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="#96a77d"/>
+                                <stop offset="100%" stopColor="#7a8d5f"/>
+                            </linearGradient>
+                            <linearGradient id="layer2" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="#7a8d5f"/>
+                                <stop offset="100%" stopColor="#5f7049"/>
+                            </linearGradient>
+                            <linearGradient id="layer3" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="#5f7049"/>
+                                <stop offset="100%" stopColor="#4a573a"/>
+                            </linearGradient>
+                        </defs>
+
+                        {/* Stacked database/layer visualization */}
+                        {/* Bottom layer */}
+                        <ellipse cx="26" cy="38" rx="20" ry="6" fill="url(#layer3)"/>
+                        <path d="M6 32 L6 38 Q6 44 26 44 Q46 44 46 38 L46 32 Q46 38 26 38 Q6 38 6 32" fill="url(#layer3)"/>
+
+                        {/* Middle layer */}
+                        <ellipse cx="26" cy="28" rx="18" ry="5.5" fill="url(#layer2)"/>
+                        <path d="M8 23 L8 28 Q8 33.5 26 33.5 Q44 33.5 44 28 L44 23 Q44 28.5 26 28.5 Q8 28.5 8 23" fill="url(#layer2)"/>
+
+                        {/* Top layer - with subtle glow */}
+                        <ellipse cx="26" cy="18" rx="16" ry="5" fill="url(#layer1)"/>
+                        <path d="M10 14 L10 18 Q10 23 26 23 Q42 23 42 18 L42 14 Q42 19 26 19 Q10 19 10 14" fill="url(#layer1)"/>
+
+                        {/* Top surface highlight */}
+                        <ellipse cx="26" cy="14" rx="14" ry="4" fill="url(#layer1)"/>
+                        <ellipse cx="22" cy="13" rx="6" ry="2" fill="white" opacity="0.15"/>
+
+                        {/* Subtle activity lines */}
+                        <line x1="26" y1="6" x2="26" y2="10" stroke="#96a77d" strokeWidth="1.5" strokeLinecap="round" opacity="0.6">
+                            <animate attributeName="opacity" values="0.3;0.8;0.3" dur="1.5s" repeatCount="indefinite"/>
+                        </line>
+                        <line x1="20" y1="7" x2="20" y2="10" stroke="#96a77d" strokeWidth="1" strokeLinecap="round" opacity="0.4">
+                            <animate attributeName="opacity" values="0.2;0.6;0.2" dur="1.5s" repeatCount="indefinite" begin="0.3s"/>
+                        </line>
+                        <line x1="32" y1="7" x2="32" y2="10" stroke="#96a77d" strokeWidth="1" strokeLinecap="round" opacity="0.4">
+                            <animate attributeName="opacity" values="0.2;0.6;0.2" dur="1.5s" repeatCount="indefinite" begin="0.6s"/>
+                        </line>
+                    </svg>
+
+                    {/* Status indicator */}
+                    <div className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-[#0f1012]"></div>
+                </div>
+            );
+        };
+
+        // ============================================
+        // ANIMATED NUMBER COMPONENT
+        // ============================================
+        const AnimatedNumber = ({ value, suffix = '', prefix = '', duration = 1000 }) => {
+            const [displayValue, setDisplayValue] = useState(0);
+            useEffect(() => {
+                let start = 0;
+                const end = parseFloat(value);
+                const increment = end / (duration / 16);
+                const timer = setInterval(() => {
+                    start += increment;
+                    if (start >= end) {
+                        setDisplayValue(end);
+                        clearInterval(timer);
+                    } else {
+                        setDisplayValue(Math.floor(start));
+                    }
+                }, 16);
+                return () => clearInterval(timer);
+            }, [value, duration]);
+            return <span>{prefix}{displayValue.toLocaleString()}{suffix}</span>;
+        };
+
+        // ============================================
+        // LIVE INDICATOR COMPONENT
+        // ============================================
+        const LiveIndicator = ({ label = "Live" }) => (
+            <div className="flex items-center gap-2">
+                <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                </span>
+                <span className="text-xs text-green-500 font-medium">{label}</span>
+            </div>
+        );
+
+        // ============================================
+        // CHARTS COMPONENTS
+        // ============================================
+
+        // Animated Line Chart for Soil Moisture
+        const SoilMoistureChart = () => {
+            const [animate, setAnimate] = useState(false);
+            const data = [52, 48, 45, 42, 38, 41, 45, 52, 58, 55, 52, 50];
+            const max = 70;
+            const width = 240;
+            const height = 80;
+
+            useEffect(() => { setAnimate(true); }, []);
+
+            const points = data.map((d, i) => `${(i / (data.length - 1)) * width},${height - (d / max) * height}`).join(' ');
+            const areaPoints = `0,${height} ${points} ${width},${height}`;
+
+            return (
+                <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-20">
+                    <defs>
+                        <linearGradient id="soilGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stopColor="#7a8d5f" stopOpacity="0.4"/>
+                            <stop offset="100%" stopColor="#7a8d5f" stopOpacity="0"/>
+                        </linearGradient>
+                    </defs>
+                    <polygon points={areaPoints} fill="url(#soilGradient)" className={animate ? 'fade-in-up' : 'opacity-0'} />
+                    <polyline points={points} className="graph-line" stroke="#7a8d5f" />
+                    {data.map((d, i) => (
+                        <circle key={i} cx={(i / (data.length - 1)) * width} cy={height - (d / max) * height} r="3" fill="#7a8d5f"
+                            className={animate ? 'fade-in-up' : 'opacity-0'} style={{ animationDelay: `${i * 0.1}s` }} />
+                    ))}
+                    <circle cx={width} cy={height - (data[data.length-1] / max) * height} r="5" fill="#7a8d5f" className="pulse-dot" />
+                </svg>
+            );
+        };
+
+        // Donut Chart
+        const DonutChart = ({ value, label, color = "#7a8d5f", description }) => {
+            const [animatedValue, setAnimatedValue] = useState(0);
+            const radius = 40, stroke = 10;
+            const normalizedRadius = radius - stroke / 2;
+            const circumference = normalizedRadius * 2 * Math.PI;
+
+            useEffect(() => { setTimeout(() => setAnimatedValue(value), 100); }, [value]);
+
+            const strokeDashoffset = circumference - (animatedValue / 100) * circumference;
+
+            return (
+                <div className="flex flex-col items-center">
+                    <svg height={radius * 2} width={radius * 2}>
+                        <circle stroke="rgba(122, 141, 95, 0.2)" fill="transparent" strokeWidth={stroke} r={normalizedRadius} cx={radius} cy={radius} />
+                        <circle stroke={color} fill="transparent" strokeWidth={stroke} strokeDasharray={circumference + ' ' + circumference}
+                            style={{ strokeDashoffset, transform: 'rotate(-90deg)', transformOrigin: '50% 50%', transition: 'stroke-dashoffset 1.5s ease-out' }}
+                            strokeLinecap="round" r={normalizedRadius} cx={radius} cy={radius} />
+                        <text x="50%" y="50%" textAnchor="middle" dy=".3em" className="text-lg font-semibold" style={{fill: color}}>{animatedValue}%</text>
+                    </svg>
+                    <span className="text-xs text-gray-500 mt-1">{label}</span>
+                    {description && <span className="text-xs text-gray-400 mt-0.5">{description}</span>}
+                </div>
+            );
+        };
+
+        // FIXED: Irrigation Bar Chart with proper alignment
+        const IrrigationBarChart = () => {
+            const [animate, setAnimate] = useState(false);
+            const data = [
+                { label: 'North', value: 5.2, active: true },
+                { label: 'East', value: 3.8, active: false },
+                { label: 'South', value: 6.1, active: true },
+                { label: 'West', value: 4.2, active: false },
+            ];
+            const max = 8;
+
+            useEffect(() => { setTimeout(() => setAnimate(true), 300); }, []);
+
+            return (
+                <div className="grid grid-cols-4 gap-3">
+                    {data.map((d, i) => (
+                        <div key={i} className="flex flex-col items-center">
+                            <div className="w-full h-16 bg-sage-100 rounded-lg relative overflow-hidden">
+                                <div
+                                    className={`absolute bottom-0 left-0 right-0 rounded-lg transition-all duration-1000 ${d.active ? 'bg-sage-500' : 'bg-sage-300'}`}
+                                    style={{ height: animate ? `${(d.value / max) * 100}%` : '0%', transitionDelay: `${i * 150}ms` }}
+                                >
+                                    {d.active && (
+                                        <div className="absolute top-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-green-400 rounded-full pulse-dot"></div>
+                                    )}
+                                </div>
+                            </div>
+                            <span className="text-xs text-gray-600 mt-2 font-medium">{d.label}</span>
+                            <span className="text-xs text-sage-600 font-semibold">{d.value}ML</span>
+                        </div>
+                    ))}
+                </div>
+            );
+        };
+
+        // Yield Forecast Chart
+        const YieldForecastChart = () => {
+            const [animate, setAnimate] = useState(false);
+            const actual = [120, 145, 160, 180, 195, 210, 225, 240, 260, 275, 285, 290];
+            const predicted = [125, 150, 170, 190, 205, 225, 245, 260, 280, 295, 305, 310];
+            const max = 350, width = 280, height = 100;
+
+            useEffect(() => { setTimeout(() => setAnimate(true), 200); }, []);
+
+            const toPoints = (data) => data.map((d, i) => `${(i / (data.length - 1)) * width},${height - (d / max) * height}`).join(' ');
+            const toArea = (data) => `0,${height} ${toPoints(data)} ${width},${height}`;
+
+            return (
+                <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-24">
+                    <defs>
+                        <linearGradient id="actualGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stopColor="#7a8d5f" stopOpacity="0.3"/><stop offset="100%" stopColor="#7a8d5f" stopOpacity="0"/>
+                        </linearGradient>
+                    </defs>
+                    <polygon points={toArea(actual)} fill="url(#actualGradient)" className={animate ? 'fade-in-up' : 'opacity-0'} />
+                    <polyline points={toPoints(actual)} className="graph-line" stroke="#5f7049" />
+                    <polyline points={toPoints(predicted)} className="graph-line" stroke="#96a77d" strokeDasharray="4 2" />
+                    <circle cx={width * 0.9} cy={height - (285 / max) * height} r="4" fill="#5f7049" className="pulse-dot" />
+                </svg>
+            );
+        };
+
+        // Fertilizer Chart
+        const FertilizerChart = () => {
+            const [animate, setAnimate] = useState(false);
+            const nutrients = [
+                { name: 'N', value: 72, target: 80, color: '#3b82f6', label: 'Nitrogen' },
+                { name: 'P', value: 45, target: 50, color: '#f59e0b', label: 'Phosphorus' },
+                { name: 'K', value: 68, target: 70, color: '#8b5cf6', label: 'Potassium' },
+            ];
+
+            useEffect(() => { setTimeout(() => setAnimate(true), 400); }, []);
+
+            return (
+                <div className="space-y-3">
+                    {nutrients.map((n, i) => (
+                        <div key={n.name} className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-white text-sm" style={{background: n.color}}>{n.name}</div>
+                            <div className="flex-1">
+                                <div className="flex justify-between text-xs mb-1">
+                                    <span className="text-gray-600">{n.label}</span>
+                                    <span className="text-gray-900 font-medium">{n.value}/{n.target} kg/ha</span>
+                                </div>
+                                <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                                    <div className="h-full rounded-full transition-all duration-1000"
+                                        style={{ width: animate ? `${(n.value / n.target) * 100}%` : '0%', background: n.color, transitionDelay: `${i * 200}ms` }} />
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            );
+        };
+
+        // REDESIGNED: Realistic Satellite Paddock Map with Alert Animation
+        const PaddockMap = () => {
+            const [showAlert, setShowAlert] = useState(true);
+
+            useEffect(() => {
+                const interval = setInterval(() => setShowAlert(s => !s), 1500);
+                return () => clearInterval(interval);
+            }, []);
+
+            return (
+                <svg viewBox="0 0 300 180" className="w-full h-44 rounded-xl overflow-hidden">
+                    <defs>
+                        {/* Field texture patterns */}
+                        <pattern id="fieldLines1" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                            <line x1="0" y1="1.5" x2="3" y2="1.5" stroke="rgba(0,0,0,0.08)" strokeWidth="0.5"/>
+                        </pattern>
+                        <pattern id="fieldLines2" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)">
+                            <line x1="0" y1="2" x2="4" y2="2" stroke="rgba(0,0,0,0.06)" strokeWidth="0.5"/>
+                        </pattern>
+                        {/* Alert glow filter */}
+                        <filter id="alertGlow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feGaussianBlur stdDeviation="2" result="blur"/>
+                            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                        </filter>
+                    </defs>
+
+                    {/* Base green background */}
+                    <rect width="300" height="180" fill="#4a6741"/>
+
+                    {/* Tree/forest area - left side */}
+                    <path d="M0,0 L45,0 L50,25 L55,60 L45,90 L40,120 L35,150 L25,180 L0,180 Z" fill="#2d4a28"/>
+                    <path d="M0,0 L45,0 L50,25 L55,60 L45,90 L40,120 L35,150 L25,180 L0,180 Z" fill="url(#fieldLines1)" opacity="0.5"/>
+
+                    {/* Paddock: North-West (wheat - lighter green, needs attention) */}
+                    <path d="M55,8 L130,5 L135,55 L50,60 Z" fill="#8a9a6a"/>
+                    <path d="M55,8 L130,5 L135,55 L50,60 Z" fill="url(#fieldLines2)"/>
+                    {/* Animated alert highlight */}
+                    <path d="M55,8 L130,5 L135,55 L50,60 Z" fill="rgba(251,191,36,0.15)" className={showAlert ? 'opacity-100' : 'opacity-0'} style={{transition: 'opacity 0.5s'}}/>
+                    <path d="M55,8 L130,5 L135,55 L50,60 Z" fill="none" stroke="#fbbf24" className="alert-pulse" filter="url(#alertGlow)"/>
+
+                    {/* Paddock: North-East (healthy crop) */}
+                    <path d="M138,5 L220,8 L225,50 L215,58 L140,55 Z" fill="#5c7a4a"/>
+                    <path d="M138,5 L220,8 L225,50 L215,58 L140,55 Z" fill="url(#fieldLines1)"/>
+
+                    {/* Paddock: Small field top right */}
+                    <path d="M225,5 L280,8 L285,45 L275,55 L228,52 Z" fill="#6b8a52"/>
+                    <path d="M225,5 L280,8 L285,45 L275,55 L228,52 Z" fill="url(#fieldLines2)"/>
+
+                    {/* Paddock: Central-West (grazing - medium green) */}
+                    <path d="M48,65 L132,60 L140,95 L135,105 L50,108 Z" fill="#5a7848"/>
+                    <path d="M48,65 L132,60 L140,95 L135,105 L50,108 Z" fill="url(#fieldLines1)"/>
+
+                    {/* Paddock: Central-East (excellent - rich green) */}
+                    <path d="M145,60 L218,62 L230,58 L275,60 L280,100 L270,105 L148,100 Z" fill="#4a7040"/>
+                    <path d="M145,60 L218,62 L230,58 L275,60 L280,100 L270,105 L148,100 Z" fill="url(#fieldLines2)"/>
+
+                    {/* Paddock: South-West */}
+                    <path d="M45,115 L130,110 L125,160 L115,175 L35,175 Z" fill="#5e7c4c"/>
+                    <path d="M45,115 L130,110 L125,160 L115,175 L35,175 Z" fill="url(#fieldLines1)"/>
+
+                    {/* Paddock: South-Central */}
+                    <path d="M135,108 L200,105 L205,165 L130,168 Z" fill="#6a8c50"/>
+                    <path d="M135,108 L200,105 L205,165 L130,168 Z" fill="url(#fieldLines2)"/>
+
+                    {/* Paddock: South-East (different crop) */}
+                    <path d="M208,105 L278,108 L290,155 L285,175 L210,170 Z" fill="#7a9558"/>
+                    <path d="M208,105 L278,108 L290,155 L285,175 L210,170 Z" fill="url(#fieldLines1)"/>
+
+                    {/* Hedgerows / tree lines between fields */}
+                    <path d="M130,5 L140,105" stroke="#2d4a28" strokeWidth="3" fill="none"/>
+                    <path d="M48,60 L280,55" stroke="#2d4a28" strokeWidth="2.5" fill="none"/>
+                    <path d="M45,108 L280,102" stroke="#2d4a28" strokeWidth="2.5" fill="none"/>
+                    <path d="M220,8 L230,60" stroke="#3a5a32" strokeWidth="2" fill="none"/>
+                    <path d="M200,105 L210,170" stroke="#3a5a32" strokeWidth="2" fill="none"/>
+
+                    {/* Main road */}
+                    <path d="M0,85 Q80,82 150,90 T300,78" stroke="#a8a8a0" strokeWidth="4" fill="none"/>
+                    <path d="M0,85 Q80,82 150,90 T300,78" stroke="#d4d4cc" strokeWidth="2" fill="none"/>
+
+                    {/* Secondary road/track */}
+                    <path d="M150,90 L155,180" stroke="#b8b8a8" strokeWidth="2.5" fill="none"/>
+                    <path d="M150,90 L155,180" stroke="#d8d8cc" strokeWidth="1" fill="none"/>
+
+                    {/* Farm buildings cluster */}
+                    <rect x="142" y="82" width="16" height="12" fill="#c4b8a8" rx="1"/>
+                    <rect x="145" y="78" width="10" height="6" fill="#d4c8b8" rx="1"/>
+                    <rect x="160" y="85" width="8" height="8" fill="#b4a898" rx="1"/>
+
+                    {/* Paddock labels with modern pins */}
+                    {[
+                        { x: 180, y: 35, name: 'East', ha: '285', status: 'healthy' },
+                        { x: 88, y: 138, name: 'South', ha: '195', status: 'healthy' },
+                        { x: 240, y: 138, name: 'West', ha: '340', status: 'excellent' },
+                    ].map((p, i) => (
+                        <g key={i}>
+                            <circle cx={p.x} cy={p.y} r="12" fill="rgba(255,255,255,0.95)" stroke={p.status === 'excellent' ? '#22c55e' : '#7a8d5f'} strokeWidth="2"/>
+                            <text x={p.x} y={p.y - 2} textAnchor="middle" fill="#374151" fontSize="7" fontWeight="600">{p.name}</text>
+                            <text x={p.x} y={p.y + 6} textAnchor="middle" fill="#6b7280" fontSize="5">{p.ha}ha</text>
+                        </g>
+                    ))}
+
+                    {/* North Paddock - Alert Pin with Animation */}
+                    <g>
+                        {/* Outer pulse ring */}
+                        <circle cx="90" cy="32" r="18" fill="none" stroke="#fbbf24" strokeWidth="1" className={showAlert ? 'opacity-100' : 'opacity-30'} style={{transition: 'opacity 0.5s'}}/>
+                        <circle cx="90" cy="32" r="22" fill="none" stroke="#fbbf24" strokeWidth="0.5" className={showAlert ? 'opacity-50' : 'opacity-0'} style={{transition: 'opacity 0.5s'}}/>
+                        {/* Pin background */}
+                        <circle cx="90" cy="32" r="14" fill="#fef3c7" stroke="#fbbf24" strokeWidth="2"/>
+                        {/* Alert icon */}
+                        <text x="90" y="29" textAnchor="middle" fill="#d97706" fontSize="8">⚠</text>
+                        <text x="90" y="37" textAnchor="middle" fill="#92400e" fontSize="5" fontWeight="600">North</text>
+                        {/* Badge */}
+                        <circle cx="100" cy="22" r="6" fill="#ef4444"/>
+                        <text x="100" y="24" textAnchor="middle" fill="white" fontSize="6" fontWeight="bold">!</text>
+                    </g>
+
+                    {/* Compass indicator - more modern */}
+                    <g transform="translate(275, 160)">
+                        <circle r="11" fill="rgba(15,16,18,0.8)" stroke="rgba(255,255,255,0.3)" strokeWidth="0.5"/>
+                        <path d="M0,-7 L2.5,3 L0,1 L-2.5,3 Z" fill="#ef4444"/>
+                        <path d="M0,7 L2.5,-3 L0,-1 L-2.5,-3 Z" fill="rgba(255,255,255,0.6)"/>
+                        <text y="0.5" textAnchor="middle" fill="white" fontSize="3.5" fontWeight="bold">N</text>
+                    </g>
+
+                    {/* Live indicator */}
+                    <g transform="translate(15, 165)">
+                        <rect x="0" y="0" width="35" height="12" rx="6" fill="rgba(15,16,18,0.8)"/>
+                        <circle cx="8" cy="6" r="2.5" fill="#22c55e" className="data-point"/>
+                        <text x="20" y="8.5" textAnchor="middle" fill="white" fontSize="5">LIVE</text>
+                    </g>
+                </svg>
+            );
+        };
+
+        // ============================================
+        // AI EXECUTION COMPONENT
+        // ============================================
+        const AIExecution = ({ onComplete }) => {
+            const [step, setStep] = useState(0);
+            const steps = [
+                { icon: 'search', text: 'Analysing satellite data...', duration: 1500 },
+                { icon: 'cpu', text: 'Processing soil moisture readings...', duration: 1200 },
+                { icon: 'calendar', text: 'Scheduling irrigation for 4:00 AM...', duration: 1000 },
+                { icon: 'radio-tower', text: 'Sending command to pump system...', duration: 800 },
+                { icon: 'check-circle-2', text: 'Irrigation scheduled successfully!', duration: 0 },
+            ];
+
+            useEffect(() => {
+                if (step < steps.length - 1) {
+                    const timer = setTimeout(() => setStep(step + 1), steps[step].duration);
+                    return () => clearTimeout(timer);
+                } else if (step === steps.length - 1) {
+                    setTimeout(onComplete, 1500);
+                }
+            }, [step]);
+
+            return (
+                <div className="space-y-3">
+                    {steps.slice(0, step + 1).map((s, i) => (
+                        <div key={i} className={`flex items-center gap-3 p-3 rounded-xl transition-all ${i === step ? 'bg-white/10' : 'bg-white/5'} ${i < step ? 'opacity-50' : ''}`}
+                            style={{ animation: 'fadeInUp 0.3s ease-out' }}>
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${i === steps.length - 1 && i === step ? 'bg-green-500' : 'bg-sage-500/30'}`}>
+                                <Icon name={s.icon} className={`w-4 h-4 ${i === steps.length - 1 && i === step ? 'text-white' : 'text-sage-400'}`} />
+                            </div>
+                            <span className={`text-sm ${i === step ? 'text-white' : 'text-gray-400'}`}>{s.text}</span>
+                            {i === step && i < steps.length - 1 && (
+                                <div className="ml-auto w-4 h-4 border-2 border-sage-400 border-t-transparent rounded-full animate-spin"></div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            );
+        };
+
+        // ============================================
+        // MAIN DASHBOARD VIEW
+        // ============================================
+        const DashboardView = () => {
+            const [actionState, setActionState] = useState('ready');
+            const [lastUpdate, setLastUpdate] = useState(4);
+
+            return (
+                <div className="p-6 space-y-6">
+                    {/* Data Hub Status - Shows consolidation of multiple sources */}
+                    <div className="card p-4">
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-4">
+                                <DataHubGlobe size={52} />
+                                <div>
+                                    <p className="text-base font-semibold text-white">Data Hub Active</p>
+                                    <p className="text-xs text-gray-400">Consolidating 5 global sources</p>
+                                </div>
+                            </div>
+                            <div className="text-right">
+                                <LiveIndicator label="Live Feed" />
+                                <p className="text-xs text-gray-500 mt-1">Updated {lastUpdate}m ago</p>
+                            </div>
+                        </div>
+
+                        {/* Data sources visualization - Enhanced */}
+                        <div className="grid grid-cols-5 gap-2 pt-3 border-t border-white/10">
+                            {[
+                                { icon: 'satellite', label: 'Sentinel-2', color: 'sky', desc: 'ESA' },
+                                { icon: 'satellite', label: 'Landsat-9', color: 'purple', desc: 'NASA' },
+                                { icon: 'cloud-sun', label: 'BOM', color: 'blue', desc: 'Weather' },
+                                { icon: 'radio-tower', label: 'IoT', color: 'amber', desc: '12 sensors' },
+                                { icon: 'database', label: 'Historical', color: 'slate', desc: '5 years' },
+                            ].map((src, i) => (
+                                <div key={i} className="flex flex-col items-center gap-1 group">
+                                    <div className={`w-10 h-10 bg-gradient-to-br from-${src.color}-500/30 to-${src.color}-600/20 rounded-xl flex items-center justify-center border border-${src.color}-500/20 transition-all group-hover:scale-105`}>
+                                        <Icon name={src.icon} className={`w-4 h-4 text-${src.color}-400`} />
+                                    </div>
+                                    <span className="text-[10px] text-white font-medium text-center leading-tight">{src.label}</span>
+                                    <span className="text-[9px] text-gray-500">{src.desc}</span>
+                                    <span className={`w-1.5 h-1.5 bg-green-400 rounded-full data-stream`} style={{animationDelay: `${i * 0.2}s`}}></span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Section Label */}
+                    <div className="flex items-center gap-2">
+                        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+                        <span className="text-xs text-gray-500 uppercase tracking-wider">Unified Farm Intelligence</span>
+                        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+                    </div>
+
+                    {/* Main Grid */}
+                    <div className="grid grid-cols-2 gap-4">
+                        {/* Soil Moisture */}
+                        <div className="card-light p-4 col-span-2">
+                            <div className="flex items-center justify-between mb-1">
+                                <h3 className="font-semibold text-gray-900">Soil Moisture</h3>
+                                <div className="flex items-center gap-2">
+                                    <Icon name="droplets" className="w-4 h-4 text-sage-500" />
+                                    <span className="text-lg font-bold text-sage-600">52%</span>
+                                </div>
+                            </div>
+                            <p className="text-xs text-gray-400 mb-3">12-month trend from IoT soil sensors</p>
+                            <SoilMoistureChart />
+                            <div className="flex justify-between text-xs text-gray-400 mt-2">
+                                <span>Jan</span><span>Jun</span><span>Dec</span>
+                            </div>
+                        </div>
+
+                        {/* Crop Health */}
+                        <div className="card-light p-4">
+                            <h3 className="font-semibold text-gray-900 mb-1">Crop Health</h3>
+                            <p className="text-xs text-gray-400 mb-2">NDVI satellite index</p>
+                            <div className="flex justify-center">
+                                <DonutChart value={86} label="Overall" description="Healthy range" />
+                            </div>
+                        </div>
+
+                        {/* Irrigation - FIXED ALIGNMENT */}
+                        <div className="card-light p-4">
+                            <div className="flex items-center justify-between mb-1">
+                                <h3 className="font-semibold text-gray-900">Irrigation</h3>
+                                <span className="text-xs text-green-600 bg-green-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                    <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>2 Active
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-400 mb-3">Water usage by paddock</p>
+                            <IrrigationBarChart />
+                        </div>
+
+                        {/* Fertilizer */}
+                        <div className="card-light p-4 col-span-2">
+                            <div className="flex items-center justify-between mb-1">
+                                <h3 className="font-semibold text-gray-900">Fertilizer Levels</h3>
+                                <span className="text-xs text-sage-600 bg-sage-100 px-2 py-0.5 rounded-full">North Paddock</span>
+                            </div>
+                            <p className="text-xs text-gray-400 mb-3">Nutrient analysis vs optimal targets</p>
+                            <FertilizerChart />
+                        </div>
+
+                        {/* Yield Forecast */}
+                        <div className="card-light p-4 col-span-2">
+                            <div className="flex items-center justify-between mb-1">
+                                <h3 className="font-semibold text-gray-900">Yield Forecast</h3>
+                                <div className="flex items-center gap-3">
+                                    <div className="flex items-center gap-1"><div className="w-3 h-0.5 bg-sage-700"></div><span className="text-xs text-gray-500">Actual</span></div>
+                                    <div className="flex items-center gap-1"><div className="w-3 h-0.5 bg-sage-400 border-dashed"></div><span className="text-xs text-gray-500">AI Predicted</span></div>
+                                </div>
+                            </div>
+                            <p className="text-xs text-gray-400 mb-2">AI prediction based on consolidated data</p>
+                            <YieldForecastChart />
+                            <div className="flex justify-between items-center mt-3 pt-3 border-t border-gray-100">
+                                <div>
+                                    <p className="text-2xl font-bold text-gray-900"><AnimatedNumber value={2840} /><span className="text-sm font-normal text-gray-500 ml-1">tonnes</span></p>
+                                    <p className="text-xs text-gray-400">Projected wheat harvest</p>
+                                </div>
+                                <span className="text-green-600 text-sm font-semibold bg-green-50 px-3 py-1.5 rounded-lg">+12% vs last year</span>
+                            </div>
+                        </div>
+
+                        {/* Paddock Overview - Satellite View */}
+                        <div className="card-light p-4 col-span-2">
+                            <div className="flex items-center justify-between mb-1">
+                                <h3 className="font-semibold text-gray-900">Paddock Overview</h3>
+                                <div className="flex items-center gap-1.5">
+                                    <Icon name="satellite" className="w-3.5 h-3.5 text-gray-400" />
+                                    <span className="text-xs text-gray-500">1,140 ha</span>
+                                </div>
+                            </div>
+                            <p className="text-xs text-gray-400 mb-3">Live satellite imagery • Wagga Wagga, NSW</p>
+                            <PaddockMap />
+                            <div className="flex justify-between items-center mt-3 pt-3 border-t border-gray-100">
+                                <div className="flex gap-3">
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2.5 h-2.5 rounded-full border-2 border-green-500 bg-white"></div>
+                                        <span className="text-xs text-gray-500">Excellent</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2.5 h-2.5 rounded-full border-2 border-sage-500 bg-white"></div>
+                                        <span className="text-xs text-gray-500">Healthy</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2.5 h-2.5 rounded-full border-2 border-amber-500 bg-white"></div>
+                                        <span className="text-xs text-gray-500">Alert</span>
+                                    </div>
+                                </div>
+                                <span className="text-[10px] text-gray-400">Updated 8m ago</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* AI Section */}
+                    <div className="flex items-center gap-2">
+                        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+                        <span className="text-xs text-gray-500 uppercase tracking-wider">Agentic AI Recommendation</span>
+                        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+                    </div>
+
+                    {/* AI Recommendation */}
+                    <div className="card p-5">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="w-12 h-12 bg-gradient-to-br from-violet-500 to-purple-600 rounded-xl flex items-center justify-center relative">
+                                <Icon name="bot" className="w-6 h-6 text-white" />
+                                {actionState === 'executing' && <div className="absolute inset-0 rounded-xl border-2 border-violet-400 animate-ping"></div>}
+                            </div>
+                            <div className="flex-1">
+                                <p className="font-semibold text-white">AI Detected Issue</p>
+                                <p className="text-sm text-gray-400">Analysed all data sources</p>
+                            </div>
+                            <span className={`px-2.5 py-1 text-xs font-bold rounded-full ${actionState === 'completed' ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-400'}`}>
+                                {actionState === 'completed' ? 'Resolved' : 'Action Required'}
+                            </span>
+                        </div>
+
+                        {actionState === 'ready' && (
+                            <>
+                                <div className="bg-white/5 rounded-xl p-4 mb-4">
+                                    <p className="text-gray-300 text-sm leading-relaxed">
+                                        <span className="text-amber-400 font-semibold">⚠️ North Paddock Alert:</span> Soil moisture at <span className="text-amber-400 font-bold">38%</span> (critical: 40%).
+                                        Combined with 7-day dry forecast, AI recommends immediate irrigation.
+                                    </p>
+                                </div>
+                                <div className="grid grid-cols-2 gap-3 mb-4">
+                                    <div className="bg-green-500/10 rounded-xl p-3 text-center">
+                                        <p className="text-xs text-green-400 mb-1">Value at Risk</p>
+                                        <p className="text-xl font-bold text-white">$18,400</p>
+                                        <p className="text-xs text-gray-400">Wheat yield loss</p>
+                                    </div>
+                                    <div className="bg-white/5 rounded-xl p-3 text-center">
+                                        <p className="text-xs text-gray-400 mb-1">Action Cost</p>
+                                        <p className="text-xl font-bold text-white">$620</p>
+                                        <p className="text-xs text-gray-400">Irrigation run</p>
+                                    </div>
+                                </div>
+                                <div className="bg-violet-500/10 rounded-xl p-4 mb-4 border border-violet-500/20">
+                                    <p className="text-sm text-violet-300">
+                                        <span className="font-semibold">✨ AI will execute:</span> Schedule irrigation at 4:00 AM, activate pump, run 4 hours, send confirmation.
+                                    </p>
+                                </div>
+                                <button onClick={() => setActionState('executing')}
+                                    className="w-full py-4 bg-gradient-to-r from-sage-500 to-sage-600 text-white font-semibold rounded-xl flex items-center justify-center gap-2 hover:from-sage-600 hover:to-sage-700 transition-all relative overflow-hidden group">
+                                    <div className="absolute inset-0 shimmer opacity-0 group-hover:opacity-100"></div>
+                                    <Icon name="check" className="w-5 h-5" />Approve & Let AI Execute
+                                </button>
+                            </>
+                        )}
+
+                        {actionState === 'executing' && <AIExecution onComplete={() => setActionState('completed')} />}
+
+                        {actionState === 'completed' && (
+                            <div className="text-center py-4">
+                                <div className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-3">
+                                    <Icon name="check-circle-2" className="w-8 h-8 text-green-400" />
+                                </div>
+                                <p className="text-white font-semibold mb-1">Action Completed</p>
+                                <p className="text-gray-400 text-sm">Irrigation scheduled for 4:00 AM tomorrow</p>
+                                <p className="text-green-400 text-sm mt-2 font-medium">$18,400 in yield protected</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================
+        // SATELLITE VIEW - 2026 REALISTIC IMAGERY
+        // ============================================
+        const SatelliteView = () => {
+            const [activeLayer, setActiveLayer] = useState('ndvi');
+            const [isScanning, setIsScanning] = useState(false);
+            const [scanComplete, setScanComplete] = useState(true);
+
+            const handleLayerChange = (layerId) => {
+                if (layerId === activeLayer) return;
+                setIsScanning(true);
+                setScanComplete(false);
+                setTimeout(() => {
+                    setActiveLayer(layerId);
+                    setIsScanning(false);
+                }, 600);
+                setTimeout(() => setScanComplete(true), 1200);
+            };
+
+            // Layer overlay colors
+            const layerOverlays = {
+                ndvi: {
+                    north: 'rgba(251,191,36,0.5)',
+                    east: 'rgba(34,197,94,0.4)',
+                    central: 'rgba(122,141,95,0.35)',
+                    south: 'rgba(74,112,64,0.4)',
+                    west: 'rgba(34,197,94,0.45)',
+                },
+                thermal: {
+                    north: 'rgba(239,68,68,0.5)',
+                    east: 'rgba(168,85,247,0.4)',
+                    central: 'rgba(59,130,246,0.35)',
+                    south: 'rgba(96,165,250,0.4)',
+                    west: 'rgba(168,85,247,0.4)',
+                },
+                moisture: {
+                    north: 'rgba(251,191,36,0.5)',
+                    east: 'rgba(59,130,246,0.45)',
+                    central: 'rgba(96,165,250,0.4)',
+                    south: 'rgba(59,130,246,0.4)',
+                    west: 'rgba(34,197,94,0.45)',
+                },
+                biosecurity: {
+                    north: 'rgba(239,68,68,0.4)',
+                    east: 'rgba(34,197,94,0.3)',
+                    central: 'rgba(34,197,94,0.25)',
+                    south: 'rgba(251,191,36,0.4)',
+                    west: 'rgba(34,197,94,0.3)',
+                },
+            };
+
+            const layerData = {
+                ndvi: { north: 0.42, east: 0.78, south: 0.71, west: 0.82 },
+                thermal: { north: 38, east: 29, south: 26, west: 30 },
+                moisture: { north: 32, east: 58, south: 52, west: 61 },
+                biosecurity: { north: 'High', east: 'Clear', south: 'Watch', west: 'Clear' },
+            };
+
+            return (
+                <div className="p-6 space-y-5">
+                    {/* Header */}
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-xl font-semibold text-white">Satellite Analysis</h2>
+                            <p className="text-sm text-gray-400">Multi-spectral imagery processing</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {isScanning && (
+                                <span className="text-xs text-sky-400 flex items-center gap-1.5">
+                                    <span className="w-3 h-3 border-2 border-sky-400 border-t-transparent rounded-full animate-spin"></span>
+                                    Processing
+                                </span>
+                            )}
+                            {!isScanning && <LiveIndicator />}
+                        </div>
+                    </div>
+
+                    {/* Satellite Sources - Compact */}
+                    <div className="flex gap-2">
+                        {[
+                            { name: 'Sentinel-2', org: 'ESA', color: 'sky' },
+                            { name: 'Landsat-9', org: 'NASA', color: 'purple' },
+                            { name: 'Planet', org: 'Daily', color: 'emerald' },
+                        ].map((sat, i) => (
+                            <div key={i} className="flex-1 card p-2.5">
+                                <div className="flex items-center gap-2">
+                                    <div className={`w-7 h-7 bg-${sat.color}-500/20 rounded-lg flex items-center justify-center`}>
+                                        <Icon name="satellite" className={`w-3.5 h-3.5 text-${sat.color}-400`} />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-[10px] font-medium text-white truncate">{sat.name}</p>
+                                        <p className="text-[9px] text-gray-500">{sat.org}</p>
+                                    </div>
+                                    <span className="w-1.5 h-1.5 bg-green-400 rounded-full data-point" style={{animationDelay: `${i * 0.3}s`}}></span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Layer Toggle - Modern Pill Style */}
+                    <div className="bg-white/5 backdrop-blur rounded-2xl p-1.5">
+                        <div className="grid grid-cols-4 gap-1">
+                            {[
+                                { id: 'ndvi', label: 'NDVI', icon: 'leaf' },
+                                { id: 'thermal', label: 'Thermal', icon: 'thermometer' },
+                                { id: 'moisture', label: 'Moisture', icon: 'droplets' },
+                                { id: 'biosecurity', label: 'Pests', icon: 'bug' },
+                            ].map(layer => (
+                                <button key={layer.id} onClick={() => handleLayerChange(layer.id)}
+                                    className={`p-2.5 rounded-xl text-center transition-all duration-300 ${
+                                        activeLayer === layer.id
+                                            ? 'bg-white text-gray-900 shadow-lg'
+                                            : 'text-gray-400 hover:text-white hover:bg-white/5'
+                                    }`}>
+                                    <Icon name={layer.icon} className={`w-4 h-4 mx-auto mb-1 ${activeLayer === layer.id ? 'text-sage-600' : ''}`} />
+                                    <p className="font-semibold text-[10px]">{layer.label}</p>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Main Satellite Map - Realistic Style */}
+                    <div className="card overflow-hidden rounded-2xl">
+                        <div className="relative h-64">
+                            {/* Base satellite imagery */}
+                            <svg viewBox="0 0 300 200" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
+                                <defs>
+                                    <pattern id="satFieldLines1" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                                        <line x1="0" y1="1.5" x2="3" y2="1.5" stroke="rgba(0,0,0,0.1)" strokeWidth="0.5"/>
+                                    </pattern>
+                                    <pattern id="satFieldLines2" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)">
+                                        <line x1="0" y1="2" x2="4" y2="2" stroke="rgba(0,0,0,0.08)" strokeWidth="0.5"/>
+                                    </pattern>
+                                    <filter id="satBlur">
+                                        <feGaussianBlur stdDeviation="0.5"/>
+                                    </filter>
+                                </defs>
+
+                                {/* Base terrain */}
+                                <rect width="300" height="200" fill="#4a6741"/>
+
+                                {/* Forest area */}
+                                <path d="M0,0 L50,0 L55,30 L60,70 L50,100 L45,140 L40,170 L30,200 L0,200 Z" fill="#2d4a28"/>
+                                <path d="M0,0 L50,0 L55,30 L60,70 L50,100 L45,140 L40,170 L30,200 L0,200 Z" fill="url(#satFieldLines1)" opacity="0.5"/>
+
+                                {/* North paddock with layer overlay */}
+                                <path d="M60,10 L140,8 L145,65 L55,70 Z" fill="#6a8a52"/>
+                                <path d="M60,10 L140,8 L145,65 L55,70 Z" fill="url(#satFieldLines2)"/>
+                                <path d="M60,10 L140,8 L145,65 L55,70 Z" fill={layerOverlays[activeLayer].north} className={scanComplete ? 'layer-fade' : 'opacity-0'}/>
+
+                                {/* East paddock */}
+                                <path d="M150,8 L240,12 L245,60 L235,68 L150,65 Z" fill="#5c7a4a"/>
+                                <path d="M150,8 L240,12 L245,60 L235,68 L150,65 Z" fill="url(#satFieldLines1)"/>
+                                <path d="M150,8 L240,12 L245,60 L235,68 L150,65 Z" fill={layerOverlays[activeLayer].east} className={scanComplete ? 'layer-fade' : 'opacity-0'}/>
+
+                                {/* Small field top right */}
+                                <path d="M248,10 L295,12 L298,55 L290,65 L250,62 Z" fill="#6b8a52"/>
+                                <path d="M248,10 L295,12 L298,55 L290,65 L250,62 Z" fill="url(#satFieldLines2)"/>
+
+                                {/* Central paddock */}
+                                <path d="M53,78 L142,72 L150,115 L145,125 L55,128 Z" fill="#5a7848"/>
+                                <path d="M53,78 L142,72 L150,115 L145,125 L55,128 Z" fill="url(#satFieldLines1)"/>
+                                <path d="M53,78 L142,72 L150,115 L145,125 L55,128 Z" fill={layerOverlays[activeLayer].central} className={scanComplete ? 'layer-fade' : 'opacity-0'}/>
+
+                                {/* West paddock (labeled in data as west but positioned east-central) */}
+                                <path d="M155,72 L238,75 L250,68 L292,72 L298,120 L288,128 L158,122 Z" fill="#4a7040"/>
+                                <path d="M155,72 L238,75 L250,68 L292,72 L298,120 L288,128 L158,122 Z" fill="url(#satFieldLines2)"/>
+                                <path d="M155,72 L238,75 L250,68 L292,72 L298,120 L288,128 L158,122 Z" fill={layerOverlays[activeLayer].west} className={scanComplete ? 'layer-fade' : 'opacity-0'}/>
+
+                                {/* South paddocks */}
+                                <path d="M50,135 L140,130 L135,180 L125,195 L40,195 Z" fill="#5e7c4c"/>
+                                <path d="M50,135 L140,130 L135,180 L125,195 L40,195 Z" fill="url(#satFieldLines1)"/>
+                                <path d="M50,135 L140,130 L135,180 L125,195 L40,195 Z" fill={layerOverlays[activeLayer].south} className={scanComplete ? 'layer-fade' : 'opacity-0'}/>
+
+                                <path d="M145,128 L220,125 L225,185 L140,188 Z" fill="#6a8c50"/>
+                                <path d="M145,128 L220,125 L225,185 L140,188 Z" fill="url(#satFieldLines2)"/>
+
+                                <path d="M228,125 L295,128 L300,175 L298,195 L230,190 Z" fill="#7a9558"/>
+                                <path d="M228,125 L295,128 L300,175 L298,195 L230,190 Z" fill="url(#satFieldLines1)"/>
+
+                                {/* Hedgerows */}
+                                <path d="M140,8 L150,125" stroke="#2d4a28" strokeWidth="3.5" fill="none"/>
+                                <path d="M53,70 L295,65" stroke="#2d4a28" strokeWidth="3" fill="none"/>
+                                <path d="M50,128 L295,122" stroke="#2d4a28" strokeWidth="3" fill="none"/>
+                                <path d="M240,12 L250,70" stroke="#3a5a32" strokeWidth="2.5" fill="none"/>
+                                <path d="M220,125 L230,190" stroke="#3a5a32" strokeWidth="2.5" fill="none"/>
+
+                                {/* Roads */}
+                                <path d="M0,100 Q90,95 160,105 T300,92" stroke="#a8a8a0" strokeWidth="5" fill="none"/>
+                                <path d="M0,100 Q90,95 160,105 T300,92" stroke="#d4d4cc" strokeWidth="2.5" fill="none"/>
+                                <path d="M160,105 L165,200" stroke="#b8b8a8" strokeWidth="3" fill="none"/>
+                                <path d="M160,105 L165,200" stroke="#d8d8cc" strokeWidth="1.5" fill="none"/>
+
+                                {/* Farm buildings */}
+                                <rect x="152" y="97" width="18" height="14" fill="#c4b8a8" rx="1"/>
+                                <rect x="155" y="92" width="12" height="7" fill="#d4c8b8" rx="1"/>
+                                <rect x="172" y="100" width="10" height="10" fill="#b4a898" rx="1"/>
+                            </svg>
+
+                            {/* Scanning animation overlay */}
+                            {isScanning && (
+                                <div className="absolute inset-0 overflow-hidden">
+                                    <div className="absolute inset-x-0 h-1 bg-gradient-to-b from-sky-400/80 to-transparent scan-line"></div>
+                                </div>
+                            )}
+
+                            {/* Data point markers with values */}
+                            <div className={`absolute inset-0 transition-opacity duration-500 ${scanComplete ? 'opacity-100' : 'opacity-0'}`}>
+                                {[
+                                    { x: '28%', y: '22%', name: 'North', value: layerData[activeLayer].north },
+                                    { x: '62%', y: '22%', name: 'East', value: layerData[activeLayer].east },
+                                    { x: '28%', y: '75%', name: 'South', value: layerData[activeLayer].south },
+                                    { x: '72%', y: '50%', name: 'West', value: layerData[activeLayer].west },
+                                ].map((point, i) => {
+                                    const isAlert = (activeLayer === 'ndvi' && point.name === 'North') ||
+                                                   (activeLayer === 'moisture' && point.name === 'North') ||
+                                                   (activeLayer === 'biosecurity' && point.name === 'North');
+                                    const isWatch = activeLayer === 'biosecurity' && point.name === 'South';
+                                    return (
+                                        <div key={i} className="absolute transform -translate-x-1/2 -translate-y-1/2" style={{ left: point.x, top: point.y }}>
+                                            <div className={`relative px-2 py-1 rounded-lg backdrop-blur-sm text-center ${
+                                                isAlert ? 'bg-red-500/90 text-white' :
+                                                isWatch ? 'bg-amber-500/90 text-white' :
+                                                'bg-black/70 text-white'
+                                            }`}>
+                                                <p className="text-[10px] font-medium">{point.name}</p>
+                                                <p className="text-sm font-bold">
+                                                    {activeLayer === 'ndvi' && point.value.toFixed(2)}
+                                                    {activeLayer === 'thermal' && `${point.value}°C`}
+                                                    {activeLayer === 'moisture' && `${point.value}%`}
+                                                    {activeLayer === 'biosecurity' && point.value}
+                                                </p>
+                                                {isAlert && (
+                                                    <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-600 rounded-full flex items-center justify-center text-[8px] font-bold animate-pulse">!</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Biosecurity: Nearby pest markers */}
+                            {activeLayer === 'biosecurity' && scanComplete && (
+                                <>
+                                    {/* Armyworm detection marker */}
+                                    <div className="absolute" style={{ left: '15%', top: '15%' }}>
+                                        <div className="relative">
+                                            <div className="w-6 h-6 bg-red-500 rounded-full flex items-center justify-center animate-pulse">
+                                                <Icon name="bug" className="w-3 h-3 text-white" />
+                                            </div>
+                                            <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 bg-red-500/90 rounded text-[8px] text-white font-medium">
+                                                Armyworm 8km
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {/* Fire ant watch zone */}
+                                    <div className="absolute" style={{ left: '85%', top: '70%' }}>
+                                        <div className="relative">
+                                            <div className="w-5 h-5 bg-amber-500 rounded-full flex items-center justify-center">
+                                                <Icon name="alert-triangle" className="w-2.5 h-2.5 text-white" />
+                                            </div>
+                                            <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 bg-amber-500/90 rounded text-[8px] text-white font-medium">
+                                                Fire Ant 25km
+                                            </div>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {/* UI Overlays */}
+                            <div className="absolute top-3 left-3 px-2.5 py-1.5 bg-black/70 backdrop-blur-md rounded-lg">
+                                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Layer</p>
+                                <p className="text-sm font-semibold text-white">{activeLayer.toUpperCase()}</p>
+                            </div>
+
+                            <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 bg-black/70 backdrop-blur-md rounded-lg">
+                                <span className="w-2 h-2 bg-green-400 rounded-full data-point"></span>
+                                <span className="text-xs text-white font-medium">Live</span>
+                            </div>
+
+                            <div className="absolute bottom-3 left-3 px-2.5 py-1.5 bg-black/70 backdrop-blur-md rounded-lg">
+                                <p className="text-[10px] text-gray-400">Last capture</p>
+                                <p className="text-xs text-white font-medium">8 min ago</p>
+                            </div>
+
+                            {/* Compass */}
+                            <div className="absolute bottom-3 right-3">
+                                <svg width="32" height="32" viewBox="0 0 32 32">
+                                    <circle cx="16" cy="16" r="14" fill="rgba(0,0,0,0.7)" stroke="rgba(255,255,255,0.2)" strokeWidth="1"/>
+                                    <path d="M16,6 L18,14 L16,12 L14,14 Z" fill="#ef4444"/>
+                                    <path d="M16,26 L18,18 L16,20 L14,18 Z" fill="rgba(255,255,255,0.5)"/>
+                                    <text x="16" y="11" textAnchor="middle" fill="white" fontSize="5" fontWeight="bold">N</text>
+                                </svg>
+                            </div>
+                        </div>
+
+                        {/* Analysis Panel */}
+                        <div className="p-4 bg-gradient-to-b from-gray-50 to-white">
+                            <div className="flex items-start gap-3 mb-3">
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                                    activeLayer === 'ndvi' ? 'bg-green-100' :
+                                    activeLayer === 'thermal' ? 'bg-red-100' :
+                                    activeLayer === 'moisture' ? 'bg-blue-100' : 'bg-red-100'
+                                }`}>
+                                    <Icon name={activeLayer === 'ndvi' ? 'leaf' : activeLayer === 'thermal' ? 'thermometer' : activeLayer === 'moisture' ? 'droplets' : 'bug'}
+                                        className={`w-5 h-5 ${activeLayer === 'ndvi' ? 'text-green-600' : activeLayer === 'thermal' ? 'text-red-600' : activeLayer === 'moisture' ? 'text-blue-600' : 'text-red-600'}`} />
+                                </div>
+                                <div className="flex-1">
+                                    <p className="font-semibold text-gray-900">
+                                        {activeLayer === 'ndvi' && 'Vegetation Health Index'}
+                                        {activeLayer === 'thermal' && 'Surface Temperature'}
+                                        {activeLayer === 'moisture' && 'Soil Moisture Content'}
+                                        {activeLayer === 'biosecurity' && 'Biosecurity Alerts'}
+                                    </p>
+                                    <p className="text-sm text-gray-500">
+                                        {activeLayer === 'ndvi' && 'North paddock showing stress (0.42) - below healthy threshold of 0.6'}
+                                        {activeLayer === 'thermal' && 'North paddock elevated temp (38°C) - potential water stress indicator'}
+                                        {activeLayer === 'moisture' && 'North paddock critical (32%) - immediate irrigation recommended'}
+                                        {activeLayer === 'biosecurity' && 'Armyworm detected 8km NW - spray preventatively within 48 hours'}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Biosecurity Alert Banner */}
+                            {activeLayer === 'biosecurity' && (
+                                <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl">
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <Icon name="alert-triangle" className="w-4 h-4 text-red-600" />
+                                        <span className="font-semibold text-red-800 text-sm">Active Alert</span>
+                                    </div>
+                                    <p className="text-xs text-red-700">Armyworm outbreak confirmed at neighboring property. ALA database updated 2 hours ago. Recommended action: Preventative spray on North paddock.</p>
+                                </div>
+                            )}
+
+                            {/* Legend */}
+                            <div className="flex justify-center gap-4 pt-3 border-t border-gray-100">
+                                {activeLayer === 'ndvi' && (
+                                    <>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded" style={{background: 'rgba(34,197,94,0.6)'}}></div><span className="text-xs text-gray-500">&gt;0.7 Healthy</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded" style={{background: 'rgba(122,141,95,0.6)'}}></div><span className="text-xs text-gray-500">0.5-0.7</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded" style={{background: 'rgba(251,191,36,0.6)'}}></div><span className="text-xs text-gray-500">&lt;0.5 Stressed</span></div>
+                                    </>
+                                )}
+                                {activeLayer === 'thermal' && (
+                                    <>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-blue-400 rounded"></div><span className="text-xs text-gray-500">&lt;28°C Cool</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-purple-400 rounded"></div><span className="text-xs text-gray-500">28-32°C</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-red-400 rounded"></div><span className="text-xs text-gray-500">&gt;32°C Hot</span></div>
+                                    </>
+                                )}
+                                {activeLayer === 'moisture' && (
+                                    <>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-blue-500 rounded"></div><span className="text-xs text-gray-500">&gt;55% Wet</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-green-500 rounded"></div><span className="text-xs text-gray-500">40-55%</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-500 rounded"></div><span className="text-xs text-gray-500">&lt;40% Dry</span></div>
+                                    </>
+                                )}
+                                {activeLayer === 'biosecurity' && (
+                                    <>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-red-500 rounded"></div><span className="text-xs text-gray-500">High Risk</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-500 rounded"></div><span className="text-xs text-gray-500">Watch Zone</span></div>
+                                        <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-green-500 rounded"></div><span className="text-xs text-gray-500">Clear</span></div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* AI Insight Card */}
+                    <div className="card p-4">
+                        <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 bg-gradient-to-br from-violet-500 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                                <Icon name="bot" className="w-5 h-5 text-white" />
+                            </div>
+                            <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-1">
+                                    <p className="font-semibold text-white">AI Analysis</p>
+                                    <span className="px-1.5 py-0.5 bg-violet-500/20 text-violet-400 text-[10px] font-medium rounded">Auto</span>
+                                </div>
+                                <p className="text-sm text-gray-400">
+                                    {activeLayer === 'biosecurity' ? (
+                                        <>
+                                            Armyworm sighting verified via ALA database. Historical spread pattern suggests 48-72 hour window before potential arrival.
+                                            <span className="text-violet-400 font-medium"> Recommended: Schedule preventative spray on North paddock.</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            Correlating satellite data with ground sensors. North paddock shows consistent stress signals across NDVI, thermal, and moisture layers.
+                                            <span className="text-violet-400 font-medium"> Recommended action: Irrigation within 24 hours.</span>
+                                        </>
+                                    )}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Data Sources Timeline */}
+                    <div className="card-light p-4">
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="font-semibold text-gray-900">Data Timeline</h3>
+                            <span className="text-xs text-gray-400">Last 24 hours</span>
+                        </div>
+                        <div className="space-y-2">
+                            {[
+                                { icon: 'satellite', name: 'Sentinel-2 Pass', time: '8 min ago', status: 'new' },
+                                { icon: 'satellite', name: 'Landsat-9 Thermal', time: '2 hours ago', status: 'processed' },
+                                { icon: 'cloud-sun', name: 'BOM Weather Update', time: '15 min ago', status: 'new' },
+                                { icon: 'bug', name: 'ALA Pest Database', time: '2 hours ago', status: activeLayer === 'biosecurity' ? 'alert' : 'processed' },
+                                { icon: 'radio-tower', name: 'IoT Sensor Sync', time: 'Real-time', status: 'live' },
+                            ].map((feed, i) => (
+                                <div key={i} className={`flex items-center justify-between p-2.5 rounded-xl ${feed.status === 'alert' ? 'bg-red-50' : 'bg-gray-50'}`}>
+                                    <div className="flex items-center gap-2.5">
+                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-sm ${feed.status === 'alert' ? 'bg-red-100' : 'bg-white'}`}>
+                                            <Icon name={feed.icon} className={`w-4 h-4 ${feed.status === 'alert' ? 'text-red-600' : 'text-gray-600'}`} />
+                                        </div>
+                                        <div>
+                                            <p className={`text-sm font-medium ${feed.status === 'alert' ? 'text-red-800' : 'text-gray-800'}`}>{feed.name}</p>
+                                            <p className={`text-xs ${feed.status === 'alert' ? 'text-red-500' : 'text-gray-400'}`}>{feed.time}</p>
+                                        </div>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                                        feed.status === 'live' ? 'bg-green-100 text-green-700' :
+                                        feed.status === 'new' ? 'bg-blue-100 text-blue-700' :
+                                        feed.status === 'alert' ? 'bg-red-100 text-red-700' :
+                                        'bg-gray-100 text-gray-600'
+                                    }`}>
+                                        {feed.status === 'live' && '● '}
+                                        {feed.status === 'alert' ? '⚠ Alert' : feed.status.charAt(0).toUpperCase() + feed.status.slice(1)}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================
+        // LIVESTOCK VIEW - Enhanced with Patterns
+        // ============================================
+
+        // Activity Trend Chart Component
+        const ActivityTrendChart = ({ data, label, color }) => {
+            const [animate, setAnimate] = useState(false);
+            useEffect(() => { setTimeout(() => setAnimate(true), 300); }, []);
+            const max = Math.max(...data);
+            const width = 200;
+            const height = 50;
+            const points = data.map((d, i) => `${(i / (data.length - 1)) * width},${height - (d / max) * height * 0.85}`).join(' ');
+            const areaPoints = `0,${height} ${points} ${width},${height}`;
+
+            return (
+                <div>
+                    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-12">
+                        <defs>
+                            <linearGradient id={`gradient-${label}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stopColor={color} stopOpacity="0.3"/>
+                                <stop offset="100%" stopColor={color} stopOpacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <polygon points={areaPoints} fill={`url(#gradient-${label})`} className={animate ? 'opacity-100' : 'opacity-0'} style={{transition: 'opacity 0.5s'}}/>
+                        <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        <circle cx={width} cy={height - (data[data.length-1] / max) * height * 0.85} r="3" fill={color}/>
+                    </svg>
+                    <div className="flex justify-between text-[10px] text-gray-400 mt-1">
+                        <span>7d ago</span><span>Today</span>
+                    </div>
+                </div>
+            );
+        };
+
+        // Behavior Breakdown Donut
+        const BehaviorDonut = ({ grazing, resting, walking }) => {
+            const total = grazing + resting + walking;
+            const radius = 35, stroke = 8;
+            const circumference = 2 * Math.PI * radius;
+            const grazingDash = (grazing / total) * circumference;
+            const restingDash = (resting / total) * circumference;
+            const walkingDash = (walking / total) * circumference;
+
+            return (
+                <div className="flex items-center gap-4">
+                    <svg width="90" height="90" viewBox="0 0 90 90">
+                        <circle cx="45" cy="45" r={radius} fill="none" stroke="#e5e7eb" strokeWidth={stroke}/>
+                        {/* Grazing - green */}
+                        <circle cx="45" cy="45" r={radius} fill="none" stroke="#22c55e" strokeWidth={stroke}
+                            strokeDasharray={`${grazingDash} ${circumference}`}
+                            strokeLinecap="round" transform="rotate(-90 45 45)"/>
+                        {/* Resting - blue */}
+                        <circle cx="45" cy="45" r={radius} fill="none" stroke="#3b82f6" strokeWidth={stroke}
+                            strokeDasharray={`${restingDash} ${circumference}`}
+                            strokeDashoffset={-grazingDash}
+                            strokeLinecap="round" transform="rotate(-90 45 45)"/>
+                        {/* Walking - amber */}
+                        <circle cx="45" cy="45" r={radius} fill="none" stroke="#f59e0b" strokeWidth={stroke}
+                            strokeDasharray={`${walkingDash} ${circumference}`}
+                            strokeDashoffset={-(grazingDash + restingDash)}
+                            strokeLinecap="round" transform="rotate(-90 45 45)"/>
+                        <text x="45" y="42" textAnchor="middle" fontSize="12" fontWeight="600" fill="#374151">Today</text>
+                        <text x="45" y="54" textAnchor="middle" fontSize="9" fill="#9ca3af">Avg Pattern</text>
+                    </svg>
+                    <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 bg-green-500 rounded-full"></div>
+                            <span className="text-xs text-gray-600">Grazing {grazing}%</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
+                            <span className="text-xs text-gray-600">Resting {resting}%</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 bg-amber-500 rounded-full"></div>
+                            <span className="text-xs text-gray-600">Walking {walking}%</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Herd Location Map
+        const HerdLocationMap = () => {
+            return (
+                <svg viewBox="0 0 200 120" className="w-full h-28 rounded-xl overflow-hidden">
+                    {/* Background paddock */}
+                    <rect width="200" height="120" fill="#f0f4e8"/>
+
+                    {/* Paddock divisions */}
+                    <rect x="5" y="5" width="90" height="50" rx="4" fill="#d4e4c4" stroke="#a8c686" strokeWidth="1"/>
+                    <rect x="105" y="5" width="90" height="50" rx="4" fill="#c8ddb8" stroke="#a8c686" strokeWidth="1"/>
+                    <rect x="5" y="65" width="90" height="50" rx="4" fill="#c8ddb8" stroke="#a8c686" strokeWidth="1"/>
+                    <rect x="105" y="65" width="90" height="50" rx="4" fill="#d4e4c4" stroke="#a8c686" strokeWidth="1"/>
+
+                    {/* Paddock labels */}
+                    <text x="50" y="20" textAnchor="middle" fontSize="8" fill="#5f7049" fontWeight="500">North</text>
+                    <text x="150" y="20" textAnchor="middle" fontSize="8" fill="#5f7049" fontWeight="500">East</text>
+                    <text x="50" y="80" textAnchor="middle" fontSize="8" fill="#5f7049" fontWeight="500">South</text>
+                    <text x="150" y="80" textAnchor="middle" fontSize="8" fill="#5f7049" fontWeight="500">West</text>
+
+                    {/* Water points */}
+                    <circle cx="85" y="40" r="4" fill="#3b82f6" opacity="0.6"/>
+                    <circle cx="115" cy="100" r="4" fill="#3b82f6" opacity="0.6"/>
+
+                    {/* Cattle herd cluster in East paddock */}
+                    <g>
+                        <circle cx="140" cy="32" r="12" fill="#ef4444" opacity="0.2"/>
+                        <circle cx="140" cy="32" r="8" fill="#ef4444" opacity="0.3"/>
+                        {[
+                            {x: 135, y: 28}, {x: 142, y: 30}, {x: 138, y: 35},
+                            {x: 145, y: 33}, {x: 140, y: 38}, {x: 148, y: 28},
+                        ].map((p, i) => (
+                            <circle key={i} cx={p.x} cy={p.y} r="2" fill="#dc2626"/>
+                        ))}
+                        <text x="140" y="50" textAnchor="middle" fontSize="7" fill="#dc2626" fontWeight="600">Cattle (245)</text>
+                    </g>
+
+                    {/* Sheep flock cluster in South paddock */}
+                    <g>
+                        <circle cx="55" cy="95" r="14" fill="#8b5cf6" opacity="0.15"/>
+                        <circle cx="55" cy="95" r="9" fill="#8b5cf6" opacity="0.25"/>
+                        {[
+                            {x: 48, y: 90}, {x: 55, y: 88}, {x: 62, y: 91},
+                            {x: 50, y: 96}, {x: 58, y: 95}, {x: 52, y: 101},
+                            {x: 60, y: 99}, {x: 65, y: 95},
+                        ].map((p, i) => (
+                            <circle key={i} cx={p.x} cy={p.y} r="1.5" fill="#7c3aed"/>
+                        ))}
+                        <text x="55" y="112" textAnchor="middle" fontSize="7" fill="#7c3aed" fontWeight="600">Sheep (820)</text>
+                    </g>
+
+                    {/* Movement trail for cattle */}
+                    <path d="M160 25 Q155 28 150 30 Q145 32 140 32" stroke="#dc2626" strokeWidth="1" strokeDasharray="2 2" fill="none" opacity="0.5"/>
+                </svg>
+            );
+        };
+
+        const LivestockView = () => {
+            const [animate, setAnimate] = useState(false);
+            useEffect(() => { setAnimate(true); }, []);
+
+            const livestock = [
+                { type: 'Cattle', count: 245, health: 94, location: 'East Paddock' },
+                { type: 'Sheep', count: 820, health: 91, location: 'South Paddock' },
+            ];
+
+            // 7-day activity data
+            const cattleActivity = [72, 78, 81, 76, 82, 79, 85];
+            const sheepActivity = [68, 71, 74, 70, 72, 75, 73];
+
+            return (
+                <div className="p-6 space-y-5">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-xl font-semibold text-white">Livestock</h2>
+                            <p className="text-sm text-gray-400">Satellite-powered monitoring</p>
+                        </div>
+                        <LiveIndicator label="GPS Active" />
+                    </div>
+
+                    {/* Herd Location Map */}
+                    <div className="card-light p-4">
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="font-semibold text-gray-900">Live Herd Locations</h3>
+                            <span className="text-xs text-gray-400 flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                                Real-time
+                            </span>
+                        </div>
+                        <HerdLocationMap />
+                        <div className="flex justify-center gap-4 mt-3 pt-2 border-t border-gray-100">
+                            <div className="flex items-center gap-1.5">
+                                <div className="w-2.5 h-2.5 bg-red-500 rounded-full"></div>
+                                <span className="text-[10px] text-gray-500">Cattle</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <div className="w-2.5 h-2.5 bg-violet-500 rounded-full"></div>
+                                <span className="text-[10px] text-gray-500">Sheep</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <div className="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
+                                <span className="text-[10px] text-gray-500">Water</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Activity Trends */}
+                    <div className="card-light p-4">
+                        <h3 className="font-semibold text-gray-900 mb-1">7-Day Activity Trend</h3>
+                        <p className="text-xs text-gray-400 mb-3">Movement patterns from GPS collars</p>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <div className="flex items-center justify-between mb-1">
+                                    <span className="text-xs font-medium text-gray-700">Cattle</span>
+                                    <span className="text-xs text-green-600 font-semibold">↑ 8%</span>
+                                </div>
+                                <ActivityTrendChart data={cattleActivity} label="cattle" color="#22c55e"/>
+                            </div>
+                            <div>
+                                <div className="flex items-center justify-between mb-1">
+                                    <span className="text-xs font-medium text-gray-700">Sheep</span>
+                                    <span className="text-xs text-gray-500 font-semibold">→ Stable</span>
+                                </div>
+                                <ActivityTrendChart data={sheepActivity} label="sheep" color="#8b5cf6"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Behavior Breakdown */}
+                    <div className="card-light p-4">
+                        <h3 className="font-semibold text-gray-900 mb-1">Daily Behavior Pattern</h3>
+                        <p className="text-xs text-gray-400 mb-3">Cattle herd - last 24 hours</p>
+                        <BehaviorDonut grazing={58} resting={32} walking={10} />
+                        <div className="mt-3 pt-3 border-t border-gray-100">
+                            <p className="text-xs text-gray-500">
+                                <span className="text-green-600 font-medium">Normal pattern.</span> Grazing time within healthy range (55-65%). No signs of stress or illness detected.
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Herd Health Index - Compact */}
+                    <div className="card-light p-4">
+                        <h3 className="font-semibold text-gray-900 mb-3">Herd Health Index</h3>
+                        <div className="space-y-3">
+                            {livestock.map((l, i) => (
+                                <div key={i} className="flex items-center gap-3">
+                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${l.type === 'Cattle' ? 'bg-red-100' : 'bg-violet-100'}`}>
+                                        <Icon name={l.type === 'Cattle' ? 'beef' : 'circle-dot'} className={`w-5 h-5 ${l.type === 'Cattle' ? 'text-red-600' : 'text-violet-600'}`} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <div className="flex items-center justify-between mb-1">
+                                            <span className="text-sm font-medium text-gray-800">{l.type}</span>
+                                            <span className="text-sm font-bold text-green-600">{l.health}%</span>
+                                        </div>
+                                        <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                                            <div className="h-full bg-gradient-to-r from-green-400 to-green-500 rounded-full transition-all duration-1000"
+                                                style={{ width: animate ? `${l.health}%` : '0%', transitionDelay: `${i * 200}ms` }} />
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* GPS Stats */}
+                    <div className="card p-4">
+                        <div className="flex items-center gap-3 mb-3">
+                            <div className="w-9 h-9 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                                <Icon name="map-pin" className="w-4 h-4 text-blue-400" />
+                            </div>
+                            <div>
+                                <p className="font-semibold text-white text-sm">GPS Collar Tracking</p>
+                                <p className="text-xs text-gray-400">Real-time via satellite</p>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-4 gap-2">
+                            <div className="bg-white/5 rounded-xl p-2.5 text-center">
+                                <p className="text-lg font-bold text-white">12</p>
+                                <p className="text-[10px] text-gray-400">Collars</p>
+                            </div>
+                            <div className="bg-white/5 rounded-xl p-2.5 text-center">
+                                <p className="text-lg font-bold text-green-400">0</p>
+                                <p className="text-[10px] text-gray-400">Alerts</p>
+                            </div>
+                            <div className="bg-white/5 rounded-xl p-2.5 text-center">
+                                <p className="text-lg font-bold text-white">2.4</p>
+                                <p className="text-[10px] text-gray-400">km/day</p>
+                            </div>
+                            <div className="bg-white/5 rounded-xl p-2.5 text-center">
+                                <p className="text-lg font-bold text-white">98%</p>
+                                <p className="text-[10px] text-gray-400">Uptime</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* AI Insight */}
+                    <div className="card-light p-4 border-l-4 border-violet-500">
+                        <div className="flex items-start gap-3">
+                            <div className="w-8 h-8 bg-violet-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <Icon name="bot" className="w-4 h-4 text-violet-600" />
+                            </div>
+                            <div>
+                                <p className="font-semibold text-gray-900 mb-1">AI Grazing Insight</p>
+                                <p className="text-sm text-gray-600">
+                                    Cattle grazing intensity down 12% in East paddock corners. Move to South Paddock in <span className="font-semibold text-violet-600">3 days</span> for optimal grass rotation.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================
+        // IMPACT VIEW - Enhanced with Charts & Timeline
+        // ============================================
+
+        // Monthly Savings Trend Chart
+        const SavingsTrendChart = () => {
+            const [animate, setAnimate] = useState(false);
+            useEffect(() => { setTimeout(() => setAnimate(true), 300); }, []);
+
+            const data = [4200, 8500, 15200, 22800, 31500, 42100, 52300, 59800, 67840];
+            const months = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const max = 75000;
+            const width = 260;
+            const height = 80;
+            const points = data.map((d, i) => `${(i / (data.length - 1)) * width},${height - (d / max) * height}`).join(' ');
+            const areaPoints = `0,${height} ${points} ${width},${height}`;
+
+            return (
+                <div>
+                    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-20">
+                        <defs>
+                            <linearGradient id="savingsGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stopColor="#22c55e" stopOpacity="0.3"/>
+                                <stop offset="100%" stopColor="#22c55e" stopOpacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <polygon points={areaPoints} fill="url(#savingsGradient)" className={animate ? 'opacity-100' : 'opacity-0'} style={{transition: 'opacity 0.8s'}}/>
+                        <polyline points={points} fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+                        {data.map((d, i) => (
+                            <circle key={i} cx={(i / (data.length - 1)) * width} cy={height - (d / max) * height} r="3" fill="#22c55e"
+                                className={animate ? 'opacity-100' : 'opacity-0'} style={{transition: 'opacity 0.5s', transitionDelay: `${i * 0.1}s`}}/>
+                        ))}
+                    </svg>
+                    <div className="flex justify-between text-[9px] text-gray-400 mt-1">
+                        {months.map((m, i) => <span key={i}>{m}</span>)}
+                    </div>
+                </div>
+            );
+        };
+
+        // Savings Category Donut
+        const SavingsDonut = () => {
+            const categories = [
+                { name: 'Irrigation', value: 42200, color: '#3b82f6' },
+                { name: 'Pest Control', value: 18500, color: '#ef4444' },
+                { name: 'Fertilizer', value: 7140, color: '#f59e0b' },
+            ];
+            const total = categories.reduce((sum, c) => sum + c.value, 0);
+            const radius = 40, stroke = 12;
+            const circumference = 2 * Math.PI * radius;
+            let offset = 0;
+
+            return (
+                <div className="flex items-center justify-center gap-6">
+                    <svg width="100" height="100" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r={radius} fill="none" stroke="#e5e7eb" strokeWidth={stroke}/>
+                        {categories.map((cat, i) => {
+                            const dash = (cat.value / total) * circumference;
+                            const currentOffset = offset;
+                            offset += dash;
+                            return (
+                                <circle key={i} cx="50" cy="50" r={radius} fill="none" stroke={cat.color} strokeWidth={stroke}
+                                    strokeDasharray={`${dash} ${circumference}`}
+                                    strokeDashoffset={-currentOffset}
+                                    strokeLinecap="round" transform="rotate(-90 50 50)"/>
+                            );
+                        })}
+                        <text x="50" y="46" textAnchor="middle" fontSize="14" fontWeight="700" fill="#1f2937">$67.8k</text>
+                        <text x="50" y="58" textAnchor="middle" fontSize="8" fill="#9ca3af">Total Saved</text>
+                    </svg>
+                    <div className="space-y-2">
+                        {categories.map((cat, i) => (
+                            <div key={i} className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full" style={{backgroundColor: cat.color}}></div>
+                                <div>
+                                    <p className="text-xs font-medium text-gray-700">{cat.name}</p>
+                                    <p className="text-[10px] text-gray-400">${(cat.value/1000).toFixed(1)}k ({Math.round(cat.value/total*100)}%)</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // Decision Timeline
+        const DecisionTimeline = () => {
+            const decisions = [
+                { date: 'Dec 15', action: 'Irrigation triggered', outcome: 'Saved $4,200 wheat yield', icon: 'droplets', color: 'blue', status: 'success' },
+                { date: 'Nov 28', action: 'Armyworm spray advised', outcome: 'Prevented $8,500 damage', icon: 'bug', color: 'red', status: 'success' },
+                { date: 'Nov 10', action: 'Fertilizer reduced 15%', outcome: 'Saved $2,100 input cost', icon: 'flask-conical', color: 'amber', status: 'success' },
+                { date: 'Oct 22', action: 'Cattle moved early', outcome: 'Grass recovery +12%', icon: 'beef', color: 'green', status: 'success' },
+            ];
+
+            return (
+                <div className="space-y-3">
+                    {decisions.map((d, i) => (
+                        <div key={i} className="flex gap-3">
+                            <div className="flex flex-col items-center">
+                                <div className={`w-8 h-8 bg-${d.color}-100 rounded-lg flex items-center justify-center`}>
+                                    <Icon name={d.icon} className={`w-4 h-4 text-${d.color}-600`} />
+                                </div>
+                                {i < decisions.length - 1 && <div className="w-0.5 h-full bg-gray-200 mt-1"></div>}
+                            </div>
+                            <div className="flex-1 pb-3">
+                                <div className="flex items-center justify-between">
+                                    <p className="text-sm font-medium text-gray-800">{d.action}</p>
+                                    <span className="text-[10px] text-gray-400">{d.date}</span>
+                                </div>
+                                <p className="text-xs text-green-600 font-medium mt-0.5">✓ {d.outcome}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            );
+        };
+
+        const ImpactView = () => {
+            const [animate, setAnimate] = useState(false);
+            useEffect(() => { setAnimate(true); }, []);
+
+            return (
+                <div className="p-6 space-y-5">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-xl font-semibold text-white">Impact</h2>
+                            <p className="text-sm text-gray-400">Your ROI this season</p>
+                        </div>
+                        <span className="text-xs text-gray-400 bg-white/5 px-2 py-1 rounded-lg">Since Apr 2024</span>
+                    </div>
+
+                    {/* Hero Stat */}
+                    <div className="card-light p-5 text-center bg-gradient-to-br from-green-50 to-white relative overflow-hidden">
+                        <div className="flex items-center justify-center gap-2 mb-2">
+                            <Icon name="shield-check" className="w-5 h-5 text-green-600" />
+                            <p className="text-sm text-green-700 font-medium">Total Value Protected</p>
+                        </div>
+                        <p className="text-4xl font-bold text-gray-900">$<AnimatedNumber value={67840} duration={2000} /></p>
+                        <p className="text-xs text-gray-500 mt-1">From 23 AI recommendations acted on</p>
+                    </div>
+
+                    {/* Savings Trend */}
+                    <div className="card-light p-4">
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="font-semibold text-gray-900">Cumulative Savings</h3>
+                            <span className="text-xs text-green-600 font-medium bg-green-50 px-2 py-0.5 rounded-full">↑ 28% this month</span>
+                        </div>
+                        <SavingsTrendChart />
+                    </div>
+
+                    {/* Quick Stats */}
+                    <div className="grid grid-cols-4 gap-2">
+                        {[
+                            { value: 124, label: 'Hours', sub: 'saved', icon: 'clock', color: 'blue' },
+                            { value: 18, label: 'Trips', sub: 'avoided', icon: 'truck', color: 'amber' },
+                            { value: 23, label: 'Actions', sub: 'taken', icon: 'check-circle', color: 'green' },
+                            { value: 28, label: 'ROI', sub: '×', icon: 'trending-up', color: 'violet' },
+                        ].map((stat, i) => (
+                            <div key={i} className="card-light p-3 text-center">
+                                <div className={`w-8 h-8 bg-${stat.color}-100 rounded-lg flex items-center justify-center mx-auto mb-1.5`}>
+                                    <Icon name={stat.icon} className={`w-4 h-4 text-${stat.color}-600`} />
+                                </div>
+                                <p className="text-lg font-bold text-gray-900">{stat.value}{stat.sub === '×' ? '×' : ''}</p>
+                                <p className="text-[10px] text-gray-500">{stat.label} {stat.sub !== '×' ? stat.sub : ''}</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Savings Breakdown */}
+                    <div className="card-light p-4">
+                        <h3 className="font-semibold text-gray-900 mb-4">Savings by Category</h3>
+                        <SavingsDonut />
+                    </div>
+
+                    {/* Decision Timeline */}
+                    <div className="card-light p-4">
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="font-semibold text-gray-900">Recent AI Decisions</h3>
+                            <span className="text-[10px] text-green-600 bg-green-50 px-2 py-0.5 rounded-full">100% success rate</span>
+                        </div>
+                        <DecisionTimeline />
+                    </div>
+
+                    {/* ROI Comparison */}
+                    <div className="card p-4">
+                        <h3 className="font-semibold text-white mb-3">Return on Investment</h3>
+                        <div className="space-y-3">
+                            <div>
+                                <div className="flex justify-between text-xs mb-1">
+                                    <span className="text-gray-400">AgroCue Pro Subscription</span>
+                                    <span className="text-gray-300">$2,400/yr</span>
+                                </div>
+                                <div className="h-3 bg-white/10 rounded-full overflow-hidden">
+                                    <div className="h-full bg-gray-500 rounded-full" style={{width: '3.5%'}}></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div className="flex justify-between text-xs mb-1">
+                                    <span className="text-gray-400">Value Generated</span>
+                                    <span className="text-green-400 font-medium">$67,840</span>
+                                </div>
+                                <div className="h-3 bg-white/10 rounded-full overflow-hidden">
+                                    <div className="h-full bg-gradient-to-r from-green-500 to-green-400 rounded-full transition-all duration-1500"
+                                        style={{width: animate ? '100%' : '0%'}}></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between mt-4 pt-3 border-t border-white/10">
+                            <span className="text-sm text-gray-400">Net Return</span>
+                            <span className="text-2xl font-bold text-green-400">28× ROI</span>
+                        </div>
+                    </div>
+
+                    {/* Sustainability Impact */}
+                    <div className="card-light p-4">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Icon name="leaf" className="w-5 h-5 text-green-600" />
+                            <h3 className="font-semibold text-gray-900">Sustainability Impact</h3>
+                        </div>
+                        <div className="grid grid-cols-3 gap-3">
+                            <div className="text-center p-2 bg-green-50 rounded-xl">
+                                <p className="text-lg font-bold text-green-700">-18%</p>
+                                <p className="text-[10px] text-green-600">Water Usage</p>
+                            </div>
+                            <div className="text-center p-2 bg-blue-50 rounded-xl">
+                                <p className="text-lg font-bold text-blue-700">-15%</p>
+                                <p className="text-[10px] text-blue-600">Fertilizer</p>
+                            </div>
+                            <div className="text-center p-2 bg-amber-50 rounded-xl">
+                                <p className="text-lg font-bold text-amber-700">-22%</p>
+                                <p className="text-[10px] text-amber-600">Fuel/Travel</p>
+                            </div>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-3 text-center">Estimated 12 tonnes CO₂ reduction this season</p>
+                    </div>
+
+                    {/* AI Learning */}
+                    <div className="card-light p-4">
+                        <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center gap-2">
+                                <Icon name="brain" className="w-5 h-5 text-violet-600" />
+                                <h3 className="font-semibold text-gray-900">AI Learning</h3>
+                            </div>
+                            <span className="text-sm font-bold text-violet-600">94%</span>
+                        </div>
+                        <div className="h-2 bg-violet-100 rounded-full overflow-hidden mb-2">
+                            <div className="h-full bg-violet-500 rounded-full transition-all duration-1500"
+                                style={{ width: animate ? '94%' : '0%' }} />
+                        </div>
+                        <p className="text-xs text-gray-500">Your decisions have trained the AI on 847 data points. Prediction accuracy improves with each action.</p>
+                    </div>
+
+                    {/* Projected */}
+                    <div className="card p-4 border border-sage-500/30">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-sage-500/20 rounded-xl flex items-center justify-center">
+                                <Icon name="sparkles" className="w-5 h-5 text-sage-400" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-white">Projected Annual Value</p>
+                                <p className="text-xs text-gray-400">Based on current trajectory</p>
+                            </div>
+                            <p className="ml-auto text-2xl font-bold text-sage-400">$82k</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================
+        // MAIN APP
+        // ============================================
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('dashboard');
+
+            const tabs = [
+                { id: 'dashboard', label: 'Dashboard', icon: 'layout-grid' },
+                { id: 'satellite', label: 'Satellite', icon: 'satellite' },
+                { id: 'livestock', label: 'Livestock', icon: 'paw-print' },
+                { id: 'impact', label: 'Impact', icon: 'trending-up' },
+            ];
+
+            return (
+                <div className="min-h-screen bg-[#0f1012] pb-24">
+                    {/* Header */}
+                    <header className="sticky top-0 z-40 px-6 py-4 bg-[#0f1012]/90 backdrop-blur-lg border-b border-white/5">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <AgroCueLogo size={40} />
+                                <div>
+                                    <h1 className="font-bold text-white text-lg">AgroCue</h1>
+                                    <p className="text-xs text-gray-500">Wagga Wagga, NSW • 1,140 ha</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <div className="hidden sm:flex items-center gap-1 px-3 py-1.5 bg-white/5 rounded-full">
+                                    <span className="w-2 h-2 bg-green-400 rounded-full pulse-dot"></span>
+                                    <span className="text-xs text-gray-400">All systems online</span>
+                                </div>
+                                <div className="w-9 h-9 bg-white/10 rounded-full flex items-center justify-center">
+                                    <span className="text-xs font-bold text-white">JD</span>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Content */}
+                    <main className="max-w-lg mx-auto">
+                        {activeTab === 'dashboard' && <DashboardView />}
+                        {activeTab === 'satellite' && <SatelliteView />}
+                        {activeTab === 'livestock' && <LivestockView />}
+                        {activeTab === 'impact' && <ImpactView />}
+                    </main>
+
+                    {/* Bottom Navigation */}
+                    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-[#0f1012]/95 backdrop-blur-lg border-t border-white/5">
+                        <div className="max-w-lg mx-auto flex justify-around py-3 px-4">
+                            {tabs.map(tab => (
+                                <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                                    className={`nav-item flex flex-col items-center gap-1 px-4 py-2 rounded-xl transition-all ${activeTab === tab.id ? 'active' : ''}`}>
+                                    <Icon name={tab.icon} className={`w-5 h-5 transition-colors ${activeTab === tab.id ? 'text-sage-400' : 'text-gray-500'}`} />
+                                    <span className={`text-xs transition-colors ${activeTab === tab.id ? 'text-sage-400 font-medium' : 'text-gray-500'}`}>{tab.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </nav>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
